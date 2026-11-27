@@ -1,0 +1,80 @@
+! ===== R1 =====
+! Para usar basta: CLI do roteador > responder "no" ao dialogo inicial > Enter > colar o arquivo inteiro.
+! A chave RSA e gerada no fim: aguarde a mensagem de conclusao antes de digitar outros comandos.
+enable
+configure terminal
+hostname R1
+no ip domain-lookup
+ip domain-name lab.local
+service password-encryption
+enable secret cisco123
+username admin secret cisco123
+banner motd #Acesso restrito - uso autorizado apenas#
+ip ssh version 2
+!
+! ACLs (criadas antes de serem aplicadas)
+ip access-list extended BLOQUEIA-VISITANTES
+ 10 deny ip 192.168.10.96 0.0.0.15 192.168.10.0 0.0.0.63
+ 20 deny ip 192.168.10.96 0.0.0.15 192.168.10.64 0.0.0.31
+ 30 deny ip 192.168.10.96 0.0.0.15 192.168.20.0 0.0.0.63
+ 35 deny ip 192.168.10.96 0.0.0.15 10.0.0.0 0.0.0.3
+ 36 deny ip 192.168.10.96 0.0.0.15 10.0.0.4 0.0.0.3
+ 37 deny ip 192.168.10.96 0.0.0.15 203.0.113.0 0.0.0.3
+ 40 permit ip any any
+exit
+ip access-list standard VTY-ADMIN
+ permit 192.168.10.0 0.0.0.63
+ permit 192.168.10.64 0.0.0.31
+exit
+!
+! Router-on-a-stick
+interface GigabitEthernet0/0
+ description Trunk para SW1
+ no ip address
+ no shutdown
+interface GigabitEthernet0/0.10
+ description VLAN 10 ADMIN
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.192
+interface GigabitEthernet0/0.20
+ description VLAN 20 TI
+ encapsulation dot1Q 20
+ ip address 192.168.10.65 255.255.255.224
+interface GigabitEthernet0/0.30
+ description VLAN 30 VISITANTES
+ encapsulation dot1Q 30
+ ip address 192.168.10.97 255.255.255.240
+ ip access-group BLOQUEIA-VISITANTES in
+!
+interface GigabitEthernet0/1
+ description Link para R2 (area 0)
+ ip address 10.0.0.1 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/2
+ no ip address
+ shutdown
+!
+router ospf 1
+ router-id 1.1.1.1
+ log-adjacency-changes
+ passive-interface GigabitEthernet0/0.10
+ passive-interface GigabitEthernet0/0.20
+ passive-interface GigabitEthernet0/0.30
+ network 192.168.10.0 0.0.0.255 area 0
+ network 10.0.0.0 0.0.0.3 area 0
+exit
+!
+line con 0
+ exec-timeout 5 0
+ logging synchronous
+ login local
+line vty 0 4
+ access-class VTY-ADMIN in
+ exec-timeout 5 0
+ login local
+ transport input ssh
+exit
+!
+crypto key generate rsa general-keys modulus 1024
+end
+write memory

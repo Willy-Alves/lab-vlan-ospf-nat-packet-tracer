@@ -1,0 +1,65 @@
+! ===== R2 (ABR + NAT/PAT) =====
+! Para usar basta: CLI do roteador > responder "no" ao dialogo inicial > Enter > colar o arquivo inteiro.
+! A chave RSA e gerada no fim: aguarde a mensagem de conclusao antes de digitar outros comandos.
+enable
+configure terminal
+hostname R2
+no ip domain-lookup
+ip domain-name lab.local
+service password-encryption
+enable secret cisco123
+username admin secret cisco123
+banner motd #Acesso restrito - uso autorizado apenas#
+ip ssh version 2
+!
+! ACLs
+ip access-list standard NAT-INTERNO
+ permit 192.168.10.0 0.0.0.255
+ permit 192.168.20.0 0.0.0.63
+exit
+ip access-list standard VTY-ADMIN
+ permit 192.168.10.0 0.0.0.63
+ permit 192.168.10.64 0.0.0.31
+exit
+!
+interface GigabitEthernet0/0
+ description Link para R1 (area 0)
+ ip address 10.0.0.2 255.255.255.252
+ ip nat inside
+ no shutdown
+interface GigabitEthernet0/1
+ description Link para R3 (area 1)
+ ip address 10.0.0.5 255.255.255.252
+ ip nat inside
+ no shutdown
+interface GigabitEthernet0/2
+ description Link para ISP
+ ip address 203.0.113.1 255.255.255.252
+ ip nat outside
+ no shutdown
+!
+router ospf 1
+ router-id 2.2.2.2
+ log-adjacency-changes
+ network 10.0.0.0 0.0.0.3 area 0
+ network 10.0.0.4 0.0.0.3 area 1
+ default-information originate
+exit
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.2
+ip nat inside source list NAT-INTERNO interface GigabitEthernet0/2 overload
+!
+line con 0
+ exec-timeout 5 0
+ logging synchronous
+ login local
+line vty 0 4
+ access-class VTY-ADMIN in
+ exec-timeout 5 0
+ login local
+ transport input ssh
+exit
+!
+crypto key generate rsa general-keys modulus 1024
+end
+write memory

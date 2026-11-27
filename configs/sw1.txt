@@ -1,0 +1,84 @@
+! ===== SW1 =====
+! Para usar basta: CLI do switch > Enter > colar o arquivo inteiro.
+! As VLANs ficam no vlan.dat (nao aparecem no running-config), por isso sao criadas aqui.
+enable
+configure terminal
+hostname SW1
+no ip domain-lookup
+service password-encryption
+enable secret cisco123
+username admin secret cisco123
+banner motd #Acesso restrito - uso autorizado apenas#
+!
+vlan 10
+ name ADMIN
+vlan 20
+ name TI
+vlan 30
+ name VISITANTES
+vlan 999
+ name PORTAS-SEM-USO
+exit
+!
+! Portas de acesso com port security (sticky: o MAC e aprendido no primeiro quadro)
+interface FastEthernet0/1
+ description PC-ADMIN
+ switchport mode access
+ switchport access vlan 10
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ no shutdown
+interface FastEthernet0/2
+ description PC-TI
+ switchport mode access
+ switchport access vlan 20
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ no shutdown
+interface FastEthernet0/3
+ description PC-VISITANTES
+ switchport mode access
+ switchport access vlan 30
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ no shutdown
+!
+! Portas sem uso: desligadas e isoladas na VLAN 999
+interface range FastEthernet0/4 - 24
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+interface GigabitEthernet0/2
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+!
+! Trunk para o R1
+interface GigabitEthernet0/1
+ description Trunk para R1
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30
+ no shutdown
+!
+interface Vlan1
+ no ip address
+ shutdown
+!
+line con 0
+ exec-timeout 5 0
+ logging synchronous
+ login local
+line vty 0 4
+ login
+ transport input none
+line vty 5 15
+ login
+ transport input none
+end
+write memory

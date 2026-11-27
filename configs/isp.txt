@@ -1,0 +1,23 @@
+! ===== ISP (internet simulada) =====
+! Sem hardening e sem rotas para as redes internas, de proposito (ver README).
+! Para usar basta: CLI do roteador > responder "no" ao dialogo inicial > Enter > colar o arquivo inteiro.
+enable
+configure terminal
+hostname ISP
+no ip domain-lookup
+!
+interface Loopback0
+ ip address 198.51.100.1 255.255.255.255
+!
+interface GigabitEthernet0/0
+ description Link para R2
+ ip address 203.0.113.2 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/1
+ no ip address
+ shutdown
+interface GigabitEthernet0/2
+ no ip address
+ shutdown
+end
+write memory

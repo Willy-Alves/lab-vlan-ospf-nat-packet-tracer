@@ -1,0 +1,56 @@
+! ===== SW2 =====
+!Para usar basta: CLI do switch > Enter > colar o arquivo inteiro.
+enable
+configure terminal
+hostname SW2
+no ip domain-lookup
+service password-encryption
+enable secret cisco123
+username admin secret cisco123
+banner motd #Acesso restrito - uso autorizado apenas#
+!
+vlan 999
+ name PORTAS-SEM-USO
+exit
+!
+! Porta do PC-FILIAL (VLAN padrao) com port security sticky
+interface FastEthernet0/1
+ description PC-FILIAL
+ switchport mode access
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ no shutdown
+!
+! Portas sem uso: desligadas e isoladas na VLAN 999
+interface range FastEthernet0/2 - 24
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+interface GigabitEthernet0/2
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+!
+! Uplink para o R3
+interface GigabitEthernet0/1
+ description Link para R3
+ no shutdown
+!
+interface Vlan1
+ no ip address
+ shutdown
+!
+line con 0
+ exec-timeout 5 0
+ logging synchronous
+ login local
+line vty 0 4
+ login
+ transport input none
+line vty 5 15
+ login
+ transport input none
+end
+write memory
